@@ -1,21 +1,8 @@
 {
-  "restaurant": "Demo Bhojan",
+  "restaurant": "Demo Restaurant",
   "items": [
-    {
-      "id": "b1",
-      "name": "Butter Chicken",
-      "description": "Rich tomato and butter gravy with tender chicken pieces.",
-      "price": 240,
-      "glb": "/models/butter-chicken.glb",
-      "usdz": "/models/butter-chicken.usdz"
-    },
-    {
-      "id": "p1",
-      "name": "Paneer Tikka",
-      "description": "Smoky marinated paneer cubes grilled to perfection.",
-      "price": 180,
-      "glb": "/models/paneer-tikka.glb",
-      "usdz": ""
-    }
+    { "id": "1", "name": "Pizza", "price": 250, "description": "Cheese burst pizza", "glb": "", "usdz": "" },
+    { "id": "2", "name": "Burger", "price": 120, "description": "Veg burger with fries", "glb": "", "usdz": "" },
+    { "id": "3", "name": "Pasta", "price": 180, "description": "Creamy white sauce pasta", "glb": "", "usdz": "" }
   ]
 }
