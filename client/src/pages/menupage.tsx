@@ -1,18 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { createClient } from "@supabase/supabase-js";
 import ArViewer from "../components/ar-viewer.tsx"; // fix: proper import
-
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
 
 interface Dish {
   id: string;
   name: string;
   price: number;
   image_url: string;
+  description?: string;
 }
 
 export default function MenuPage() {
@@ -25,15 +20,16 @@ export default function MenuPage() {
   useEffect(() => {
     const fetchDishes = async () => {
       setLoading(true);
-      const { data, error } = await supabase
-        .from("dishes")
-        .select("*")
-        .eq("restaurant_id", restaurantId);
-
-      if (error) {
-        console.error("Error fetching dishes:", error);
-      } else {
-        setDishes(data as Dish[]);
+      try {
+        const res = await fetch(`/menus/${restaurantId ?? "demo"}.json`);
+        if (!res.ok) throw new Error("Menu not found");
+        const data = await res.json();
+        setDishes(data.items ?? []);
+      } catch {
+        // fallback to demo.json
+        const res = await fetch("/menus/demo.json");
+        const data = await res.json();
+        setDishes(data.items ?? []);
       }
       setLoading(false);
     };
