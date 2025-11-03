@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +11,7 @@ import {
   DollarSign,
   X,
   LogOut,
-  Store
+  Store,
 } from "lucide-react";
 
 interface Order {
@@ -22,22 +22,26 @@ interface Order {
   dishId?: string;
   price?: number;
   time?: string;
-  status?: 'pending' | 'accepted' | 'rejected' | 'completed';
+  status?: "pending" | "accepted" | "rejected" | "completed";
 }
-
-const backendUrl = "https://nevolt-backend.onrender.com";
 
 export default function OwnerDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const lastOrderCount = useRef(0);
+  const dingRef = useRef<HTMLAudioElement | null>(null);
 
-  // Fetch orders from backend
-  const fetchOrders = async () => {
+  // 🔔 Load local orders
+  const fetchOrders = () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`${backendUrl}/api/orders`);
-      const data = await res.json();
+      const data = JSON.parse(localStorage.getItem("orders") || "[]");
       setOrders(data);
+      // Detect new order
+      if (data.length > lastOrderCount.current) {
+        dingRef.current?.play();
+      }
+      lastOrderCount.current = data.length;
     } catch {
       setOrders([]);
     } finally {
@@ -46,54 +50,58 @@ export default function OwnerDashboard() {
   };
 
   useEffect(() => {
+    dingRef.current = new Audio(
+      "https://actions.google.com/sounds/v1/alarms/beep_short.ogg"
+    ); // ✅ lightweight ding
     fetchOrders();
-    // Refetch every 30 seconds
-    const interval = setInterval(fetchOrders, 30000);
+    const interval = setInterval(fetchOrders, 2000); // refresh every 2 sec
     return () => clearInterval(interval);
   }, []);
 
-  // Update order status
-  const updateOrderStatus = async (orderId: string, status: string) => {
-    await fetch(`${backendUrl}/api/orders/${orderId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    fetchOrders();
+  // 🟢 Update status locally
+  const updateOrderStatus = (orderId: string, status: string) => {
+    const updated = orders.map((o) =>
+      o.id === orderId ? { ...o, status } : o
+    );
+    localStorage.setItem("orders", JSON.stringify(updated));
+    setOrders(updated);
   };
 
   const getStatusColor = (status?: string) => {
     switch (status) {
-      case 'pending': return 'bg-yellow-100 text-yellow-800 border-l-yellow-400';
-      case 'accepted': return 'bg-green-100 text-green-800 border-l-green-400';
-      case 'rejected': return 'bg-red-100 text-red-800 border-l-red-400';
-      case 'completed': return 'bg-blue-100 text-blue-800 border-l-blue-400';
-      default: return 'bg-gray-100 text-gray-800 border-l-gray-400';
+      case "pending":
+        return "bg-yellow-100 text-yellow-800 border-l-yellow-400";
+      case "accepted":
+        return "bg-green-100 text-green-800 border-l-green-400";
+      case "rejected":
+        return "bg-red-100 text-red-800 border-l-red-400";
+      case "completed":
+        return "bg-blue-100 text-blue-800 border-l-blue-400";
+      default:
+        return "bg-gray-100 text-gray-800 border-l-gray-400";
     }
   };
 
   const getTimeAgo = (dateString?: string) => {
-    if (!dateString) return '';
+    if (!dateString) return "";
     const diff = Date.now() - new Date(dateString).getTime();
     const minutes = Math.floor(diff / 60000);
-    if (minutes < 1) return 'Just now';
+    if (minutes < 1) return "Just now";
     if (minutes < 60) return `${minutes} min ago`;
     const hours = Math.floor(minutes / 60);
     if (hours < 24) return `${hours}h ago`;
     return `${Math.floor(hours / 24)}d ago`;
   };
 
-  // Calculate stats
-  const pendingOrders = orders.filter(o => o.status === 'pending').length;
-  const acceptedOrders = orders.filter(o => o.status === 'accepted').length;
-  const completedOrders = orders.filter(o => o.status === 'completed').length;
+  const pendingOrders = orders.filter((o) => o.status === "pending").length;
+  const acceptedOrders = orders.filter((o) => o.status === "accepted").length;
+  const completedOrders = orders.filter((o) => o.status === "completed").length;
   const totalRevenue = orders
-    .filter(o => o.status === 'completed')
-    .reduce((sum, order) => sum + (order.price || 0), 0);
+    .filter((o) => o.status === "completed")
+    .reduce((sum, o) => sum + (o.price || 0), 0);
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="bg-card/80 border-b border-border px-6 py-4 navbar-blur sticky top-0 z-40">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
@@ -103,14 +111,20 @@ export default function OwnerDashboard() {
               className="w-12 h-12 rounded-lg object-cover"
             />
             <div>
-              <h1 className="text-xl font-bold text-foreground font-serif">Bella Vista</h1>
-              <p className="text-muted-foreground text-sm">Order Management Dashboard</p>
+              <h1 className="text-xl font-bold text-foreground font-serif">
+                Bella Vista
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Order Management Dashboard
+              </p>
             </div>
           </div>
           <div className="flex items-center space-x-4">
             <div className="flex items-center space-x-2 bg-accent px-3 py-2 rounded-lg">
               <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-              <span className="text-accent-foreground text-sm font-medium">Live Orders</span>
+              <span className="text-accent-foreground text-sm font-medium">
+                Live Orders
+              </span>
             </div>
             <button className="relative p-2 text-muted-foreground hover:text-foreground transition-colors">
               <Bell className="w-5 h-5" />
@@ -134,16 +148,17 @@ export default function OwnerDashboard() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="p-6">
-        {/* Quick Stats */}
+        {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-muted-foreground text-sm">Pending Orders</p>
-                  <p className="text-2xl font-bold text-foreground">{pendingOrders}</p>
+                  <p className="text-muted-foreground text-sm">Pending</p>
+                  <p className="text-2xl font-bold text-foreground">
+                    {pendingOrders}
+                  </p>
                 </div>
                 <Clock className="w-5 h-5 text-yellow-400" />
               </div>
@@ -154,7 +169,9 @@ export default function OwnerDashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-muted-foreground text-sm">Accepted</p>
-                  <p className="text-2xl font-bold text-foreground">{acceptedOrders}</p>
+                  <p className="text-2xl font-bold text-foreground">
+                    {acceptedOrders}
+                  </p>
                 </div>
                 <Check className="w-5 h-5 text-green-400" />
               </div>
@@ -165,7 +182,9 @@ export default function OwnerDashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-muted-foreground text-sm">Completed</p>
-                  <p className="text-2xl font-bold text-foreground">{completedOrders}</p>
+                  <p className="text-2xl font-bold text-foreground">
+                    {completedOrders}
+                  </p>
                 </div>
                 <CheckCheck className="w-5 h-5 text-blue-400" />
               </div>
@@ -175,8 +194,10 @@ export default function OwnerDashboard() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-muted-foreground text-sm">Revenue Today</p>
-                  <p className="text-2xl font-bold text-foreground">${totalRevenue.toFixed(2)}</p>
+                  <p className="text-muted-foreground text-sm">Revenue</p>
+                  <p className="text-2xl font-bold text-foreground">
+                    ₹{totalRevenue.toFixed(2)}
+                  </p>
                 </div>
                 <DollarSign className="w-5 h-5 text-green-700" />
               </div>
@@ -184,26 +205,32 @@ export default function OwnerDashboard() {
           </Card>
         </div>
 
-        {/* Live Orders */}
+        {/* Orders */}
         {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <div className="text-muted-foreground">Loading orders...</div>
+          <div className="flex items-center justify-center py-8 text-muted-foreground">
+            Loading orders...
           </div>
         ) : orders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
             <Store className="w-16 h-16 text-muted-foreground mb-4" />
             <p className="text-muted-foreground text-lg">No orders yet</p>
-            <p className="text-muted-foreground text-sm">Orders will appear here when customers place them</p>
+            <p className="text-muted-foreground text-sm">
+              Orders will appear here when customers place them
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
             {orders.map((order) => (
-              <Card key={order.id} className={`border-l-4 ${getStatusColor(order.status)}`}>
+              <Card
+                key={order.id}
+                className={`border-l-4 ${getStatusColor(order.status)}`}
+              >
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center space-x-2">
-                      <Badge variant="outline" className={getStatusColor(order.status).split(' ')[1]}>
-                        {order.status?.charAt(0).toUpperCase() + order.status?.slice(1)}
+                      <Badge variant="outline">
+                        {order.status?.charAt(0).toUpperCase() +
+                          order.status?.slice(1)}
                       </Badge>
                       <span className="text-muted-foreground text-sm">
                         {getTimeAgo(order.time)}
@@ -213,42 +240,46 @@ export default function OwnerDashboard() {
                       Table {order.table || "-"}
                     </Badge>
                   </div>
-                  <div className="space-y-3 mb-6">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <p className="font-medium text-foreground">{order.dish}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-medium text-foreground">₹{order.price}</p>
-                      </div>
-                    </div>
+                  <div className="flex justify-between items-center mb-6">
+                    <p className="font-medium text-foreground">{order.dish}</p>
+                    <p className="font-medium text-foreground">
+                      ₹{order.price}
+                    </p>
                   </div>
                   <div className="border-t border-border pt-4">
-                    {order.status === 'pending' && (
+                    {order.status === "pending" && (
                       <div className="flex space-x-3">
                         <Button
                           variant="destructive"
                           className="flex-1"
-                          onClick={() => updateOrderStatus(order.id, 'rejected')}
+                          onClick={() =>
+                            updateOrderStatus(order.id, "rejected")
+                          }
                         >
                           <X className="w-4 h-4 mr-2" />
                           Reject
                         </Button>
                         <Button
                           className="flex-1 bg-green-600 text-white hover:bg-green-700"
-                          onClick={() => updateOrderStatus(order.id, 'accepted')}
+                          onClick={() =>
+                            updateOrderStatus(order.id, "accepted")
+                          }
                         >
                           <Check className="w-4 h-4 mr-2" />
                           Accept
                         </Button>
                       </div>
                     )}
-                    {order.status === 'accepted' && (
+                    {order.status === "accepted" && (
                       <div className="flex items-center justify-between">
-                        <div className="text-sm text-muted-foreground">Est. Ready in 15 min</div>
+                        <div className="text-sm text-muted-foreground">
+                          Est. Ready in 15 min
+                        </div>
                         <Button
                           className="bg-primary text-primary-foreground hover:bg-primary/90"
-                          onClick={() => updateOrderStatus(order.id, 'completed')}
+                          onClick={() =>
+                            updateOrderStatus(order.id, "completed")
+                          }
                         >
                           <CheckCheck className="w-4 h-4 mr-2" />
                           Mark Ready
